@@ -34,4 +34,13 @@ public class Order {
     protected Order() {
 
     }
+
+    public void addLine(long articleId, int quantity) {
+        if(quantity <= 0) {
+            throw new InvalidOrderQuantityException(quantity);
+        }
+
+        OrderLine orderLine = new OrderLine(this, articleId, quantity);
+        lines.add(orderLine);
+    }
 }

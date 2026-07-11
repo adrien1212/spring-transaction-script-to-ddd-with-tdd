@@ -29,4 +29,20 @@ public class Article {
         this.materialState = materialState;
         this.stock = stock;
     }
+
+    public void reserve(int quantity) {
+        if(quantity <= 0) {
+            throw new InvalidOrderQuantityException(quantity);
+        }
+
+        if(this.stock - quantity < 0) {
+            throw new InsufficientStock(quantity);
+        }
+
+        if(!materialState.isAvailable()) {
+            throw new ArticleNoLongerAvailableException();
+        }
+
+        this.stock -= quantity;
+    }
 }
