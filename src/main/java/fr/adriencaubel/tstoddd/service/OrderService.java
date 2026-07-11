@@ -2,10 +2,9 @@ package fr.adriencaubel.tstoddd.service;
 
 import fr.adriencaubel.tstoddd.controller.dto.CreateOrderRequestModel;
 import fr.adriencaubel.tstoddd.domain.Article;
-import fr.adriencaubel.tstoddd.domain.ArticleForbiddenInRegion;
 import fr.adriencaubel.tstoddd.domain.Client;
-import fr.adriencaubel.tstoddd.domain.MinorClientCannotOrder;
 import fr.adriencaubel.tstoddd.domain.Order;
+import fr.adriencaubel.tstoddd.domain.OrderPolicy;
 import fr.adriencaubel.tstoddd.repository.ArticleRepository;
 import fr.adriencaubel.tstoddd.repository.OrderRepository;
 import jakarta.transaction.Transactional;
@@ -19,6 +18,7 @@ public class OrderService {
     private final ArticleRepository articleRepository;
     private final ClientService clientService;
     private final ArticleService articleService;
+    private final OrderPolicy orderPolicy;
 
     @Transactional
     public void createOrder(CreateOrderRequestModel requestModel) {
@@ -32,13 +32,7 @@ public class OrderService {
         // Récupérer l'article
         Article article = articleService.findById(requestModel.articleId());
 
-        if (!client.isAdult()) {
-            throw new MinorClientCannotOrder();
-        }
-
-        if (article.isForbiddenIn(client.getRegion())) {
-            throw new ArticleForbiddenInRegion(client.getRegion());
-        }
+        orderPolicy.checkThatClientCanOrder(article, client);
 
         // Règle 1+3 : Vérifier que l'article est disponible et décrémenter stock
         article.reserve(requestModel.quantity());
