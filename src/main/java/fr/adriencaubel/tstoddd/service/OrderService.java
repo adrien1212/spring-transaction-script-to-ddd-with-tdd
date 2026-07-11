@@ -2,6 +2,9 @@ package fr.adriencaubel.tstoddd.service;
 
 import fr.adriencaubel.tstoddd.controller.dto.CreateOrderRequestModel;
 import fr.adriencaubel.tstoddd.domain.Article;
+import fr.adriencaubel.tstoddd.domain.ArticleForbiddenInRegion;
+import fr.adriencaubel.tstoddd.domain.Client;
+import fr.adriencaubel.tstoddd.domain.MinorClientCannotOrder;
 import fr.adriencaubel.tstoddd.domain.Order;
 import fr.adriencaubel.tstoddd.repository.ArticleRepository;
 import fr.adriencaubel.tstoddd.repository.OrderRepository;
@@ -24,8 +27,18 @@ public class OrderService {
             throw new IllegalArgumentException("Client inconnu : " + requestModel.clientId());
         }
 
+        Client client = clientService.findById(requestModel.clientId());
+
         // Récupérer l'article
         Article article = articleService.findById(requestModel.articleId());
+
+        if (!client.isAdult()) {
+            throw new MinorClientCannotOrder();
+        }
+
+        if (article.isForbiddenIn(client.getRegion())) {
+            throw new ArticleForbiddenInRegion(client.getRegion());
+        }
 
         // Règle 1+3 : Vérifier que l'article est disponible et décrémenter stock
         article.reserve(requestModel.quantity());

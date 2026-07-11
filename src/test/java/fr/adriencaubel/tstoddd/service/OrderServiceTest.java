@@ -7,6 +7,8 @@ import fr.adriencaubel.tstoddd.repository.OrderRepository;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.time.LocalDate;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -22,6 +24,7 @@ public class OrderServiceTest {
     private final ClientService clientService = mock(ClientService.class);
     private final ArticleService articleService = mock(ArticleService.class);
     private final OrderService orderService = new OrderService(orderRepository, articleRepository, clientService, articleService);
+    private final Client adultClient = new Client("Jane", LocalDate.now().minusYears(25), Region.FRANCE);
 
     @Test
     void should_throw_when_client_is_unknown() {
@@ -44,6 +47,7 @@ public class OrderServiceTest {
         Article article = new Article("pelle", new MaterialState("OUTOFSTOCK"), 10);
 
         when(clientService.existsById(99L)).thenReturn(true);
+        when(clientService.findById(99L)).thenReturn(adultClient);
         when(articleService.findById(10L)).thenReturn(article);
 
         ArticleNoLongerAvailableException exception = assertThrows(
@@ -61,6 +65,7 @@ public class OrderServiceTest {
         Article article = new Article("pelle", new MaterialState("AVAILABLE"), 3);
 
         when(clientService.existsById(99L)).thenReturn(true);
+        when(clientService.findById(99L)).thenReturn(adultClient);
         when(articleService.findById(10L)).thenReturn(article);
 
         InsufficientStock exception = assertThrows(
@@ -78,6 +83,7 @@ public class OrderServiceTest {
         Article article = new Article("pelle", new MaterialState("AVAILABLE"), 5);
         article.setId(10L);
         when(clientService.existsById(99L)).thenReturn(true);
+        when(clientService.findById(99L)).thenReturn(adultClient);
         when(articleService.findById(10L)).thenReturn(article);
         when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -104,8 +110,68 @@ public class OrderServiceTest {
     void should_persist_order_and_article_when_order_is_created() {
         CreateOrderRequestModel request = new CreateOrderRequestModel(10L, 2, 99L);
         Article article = new Article("pelle", new MaterialState("AVAILABLE"), 5);
+        article.setId(10L);
 
         when(clientService.existsById(99L)).thenReturn(true);
+        when(clientService.findById(99L)).thenReturn(adultClient);
+        when(articleService.findById(10L)).thenReturn(article);
+
+        orderService.createOrder(request);
+
+        verify(orderRepository).save(any(Order.class));
+        verify(articleRepository).save(article);
+    }
+
+    @Test
+    void should_reject_order_when_client_is_minor() {
+        CreateOrderRequestModel request = new CreateOrderRequestModel(10L, 2, 99L);
+        Client minorClient = new Client("Tom", LocalDate.now().minusYears(17), Region.FRANCE);
+        Article article = new Article("pelle", new MaterialState("AVAILABLE"), 10);
+        article.setId(10L);
+
+        when(clientService.existsById(99L)).thenReturn(true);
+        when(clientService.findById(99L)).thenReturn(minorClient);
+        when(articleService.findById(10L)).thenReturn(article);
+
+        assertThrows(
+                MinorClientCannotOrder.class,
+                () -> orderService.createOrder(request)
+        );
+
+        verify(orderRepository, never()).save(any());
+        verify(articleRepository, never()).save(any());
+    }
+
+    @Test
+    void should_reject_order_when_article_is_forbidden_in_client_region() {
+        CreateOrderRequestModel request = new CreateOrderRequestModel(10L, 2, 99L);
+        Client adultClient = new Client("Jane", LocalDate.now().minusYears(25), Region.CORSE);
+        Article article = new Article("produit reglemente", new MaterialState("AVAILABLE"), 10);
+        article.setId(10L);
+        article.forbidIn(Region.CORSE);
+
+        when(clientService.existsById(99L)).thenReturn(true);
+        when(clientService.findById(99L)).thenReturn(adultClient);
+        when(articleService.findById(10L)).thenReturn(article);
+
+        assertThrows(
+                ArticleForbiddenInRegion.class,
+                () -> orderService.createOrder(request)
+        );
+
+        verify(orderRepository, never()).save(any());
+        verify(articleRepository, never()).save(any());
+    }
+
+    @Test
+    void should_create_order_when_client_is_adult_and_article_is_allowed_in_region() {
+        CreateOrderRequestModel request = new CreateOrderRequestModel(10L, 2, 99L);
+        Client adultClient = new Client("Jane", LocalDate.now().minusYears(25), Region.FRANCE);
+        Article article = new Article("pelle", new MaterialState("AVAILABLE"), 10);
+        article.setId(10L);
+
+        when(clientService.existsById(99L)).thenReturn(true);
+        when(clientService.findById(99L)).thenReturn(adultClient);
         when(articleService.findById(10L)).thenReturn(article);
 
         orderService.createOrder(request);

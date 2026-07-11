@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.util.HashSet;
+import java.util.Set;
+
 @Entity
 @Table(name = "articles")
 @Getter
@@ -21,6 +24,12 @@ public class Article {
 
     @Column(nullable = false)
     private int stock;
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "article_forbidden_regions", joinColumns = @JoinColumn(name = "article_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "region", nullable = false)
+    private Set<Region> forbiddenRegions = new HashSet<>();
 
     protected Article() {}
 
@@ -44,5 +53,13 @@ public class Article {
         }
 
         this.stock -= quantity;
+    }
+
+    public void forbidIn(Region region) {
+        forbiddenRegions.add(region);
+    }
+
+    public boolean isForbiddenIn(Region region) {
+        return forbiddenRegions.contains(region);
     }
 }
