@@ -35,7 +35,7 @@ public class Order {
 
     }
 
-    public void addLine(long articleId, int quantity) {
+    public void addLine(Long articleId, int quantity) {
         if(quantity <= 0) {
             throw new InvalidOrderQuantityException(quantity);
         }
